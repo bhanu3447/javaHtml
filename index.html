@@ -11,7 +11,12 @@
 <meta property="og:description" content="Free interview-prep courses with interactive labs: Java, SQL, Spring, system design, DSA, Docker, Kubernetes and more. Learn one concept at a time, then practise it.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bhanu3447.github.io/javaHtml/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://bhanu3447.github.io/javaHtml/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zero to Advanced: interview prep that runs, one concept at a time. Java, Spring, SQL, DSA, System Design and more.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://bhanu3447.github.io/javaHtml/assets/img/og-card.png">
 <meta name="twitter:title" content="Zero to Advanced · all courses">
 <meta name="twitter:description" content="Free interview-prep courses with interactive labs: Java, SQL, Spring, system design, DSA, Docker, Kubernetes and more. Learn one concept at a time, then practise it.">
 <!-- hub lock: hidden until the login check passes (logged-out visitors go to login.html) -->
@@ -716,7 +721,21 @@ html.au-guest body>.wrap>header,html.au-guest #reviewBar,html.au-guest #today,ht
     <span class="st"><span><b>5</b> rounds</span><span id="idyHubLast"><b>19</b> loops to pick</span></span>
     <span class="go" aria-hidden="true">→</span>
   </a>
+  <a class="course lld" href="courses/java/index.html#study-ai" id="aivHub" data-tool="1">
+    <span class="ic" aria-hidden="true">AI</span>
+    <b>AI mock interviewer</b>
+    <p>One course's real interview questions, one at a time: you answer (typed or dictated), the interviewer asks one follow-up, then grades you 0–4 against the model answer with what you covered and what you missed. Pick the lessons, your level, 3 to 10 questions and an optional clock per question; a round in progress survives a reload. Without AI access it runs the same round self-graded.</p>
+    <span class="st"><span>Opens in <b id="aivHubC">Java</b></span><span><b>3–10</b> questions</span></span>
+    <span class="go" aria-hidden="true">→</span>
+  </a>
 </section>
+<script>
+/* AI mock interviewer card (K7, 2026-11-28): opens the AI interviewer tab (#study-ai) on the home of the course used last (js1-course), Java otherwise */
+(function(){try{var c=localStorage.getItem("js1-course"),a=document.getElementById("aivHub"),n=document.getElementById("aivHubC");
+  var QAC=" java sql spring patterns n8n dsa redis kafka nginx sysdesign docker api cicd os cloud linux git kubernetes microservices observability websec mongodb hardware distsys networks dbms lld genai python fe ";   /* = QAC in interviewer.js */
+  if(!a||!c||!/^[a-z0-9]+$/.test(c)||QAC.indexOf(" "+c+" ")<0)return;
+  var m=document.querySelector('.csw-m a[data-c="'+c+'"] b');if(!m)return;a.href="courses/"+c+"/index.html#study-ai";if(n)n.textContent=m.textContent;}catch(e){}})();
+</script>
 <script>
 /* Interview Day card: the last result (js1-iloop-hist, written by assets/js/iday.js; kb/interview/interview-day.md) */
 (function(){try{var h=JSON.parse(localStorage.getItem("js1-iloop-hist")||"{}"),k=Object.keys(h).sort(function(a,b){return b-a;})[0],r=k&&h[k],el=document.getElementById("idyHubLast");
@@ -755,14 +774,14 @@ html.au-guest body>.wrap>header,html.au-guest #reviewBar,html.au-guest #today,ht
     else if(e.key==="ArrowUp"){e.preventDefault();if(!m.hidden)it[(i-1+it.length)%it.length].focus();}});
   w.addEventListener("focusout",function(e){if(!w.contains(e.relatedTarget))open(false);});})();
 </script>
-<script src="assets/js/study.js?v=ee1f65bd"></script>
-<script src="assets/js/plan-outline.js?v=0b70bb7f"></script>
+<script src="assets/js/study.js?v=3c6f558f"></script>
+<script src="assets/js/plan-outline.js?v=32ebbf3a"></script>
 <script src="assets/js/plan.js?v=40102036"></script>
 <script src="assets/js/daily.js?v=0e0691b5"></script>
 <script src="assets/js/course-logos.js?v=7343c8f7"></script>
 <script src="assets/js/ready.js?v=e266f55c"></script>
 <script src="assets/js/genai.js?v=332c2ec5"></script>
-<script src="assets/js/planner.js?v=7c770bfa"></script>
+<script src="assets/js/planner.js?v=f471d9e6"></script>
 <script src="assets/js/tracks-data.js?v=6cda7c0d"></script>
 <script src="assets/js/tracks.js?v=278383da"></script>
 <script>
@@ -823,7 +842,7 @@ hubPaint();
   /* progress sync: bring in what this account did on other devices, then redraw the plan, readiness and progress */
   AUTH.syncPull().then(function(n){if(n){try{if(window.PLAN)PLAN.render();}catch(e){}hubPaint();}AUTH.syncPush();AUTH.syncWatch();});
   var LABEL={approved:"OPEN",pending:"WAITING",rejected:"NOT APPROVED",none:"LOCKED",account:"ACCOUNT PENDING"};
-  document.querySelectorAll(".course[href]").forEach(function(a){var c=a.getAttribute("href").replace(/^courses\//,"").split("/")[0];
+  document.querySelectorAll(".course[href]:not([data-tool])").forEach(function(a){var c=a.getAttribute("href").replace(/^courses\//,"").split("/")[0];
     var s=me.approved?(me.access[c]||"none"):"account",p=document.createElement("span");p.className="pill au-st";p.setAttribute("data-s",s);p.textContent=LABEL[s];
     if(s==="rejected"&&me.notes&&me.notes[c])p.title="Not approved: "+me.notes[c];
     a.appendChild(p);
@@ -837,7 +856,7 @@ hubPaint();
   /* hub split v1 (owner, 2026-11-22): "My courses" = approved only; every other card moves (same element, so study.js progress and the
      request button keep working) to "More courses", where it can be requested. Owners/admins have all approved: nothing moves. */
   (function(){var main=document.querySelector("section.courses"),rest=[],mine=0;if(!main)return;
-    main.querySelectorAll("a.course[href]").forEach(function(a){var p=a.querySelector(".au-st");if(p&&p.getAttribute("data-s")==="approved")mine++;else rest.push(a);});
+    main.querySelectorAll("a.course[href]:not([data-tool])").forEach(function(a){var p=a.querySelector(".au-st");if(p&&p.getAttribute("data-s")==="approved")mine++;else rest.push(a);});
     if(!rest.length)return;
     var sec=document.createElement("section"),g,sub,h=document.createElement("h2");
     sec.id="cMore";sec.setAttribute("aria-labelledby","cMoreH");

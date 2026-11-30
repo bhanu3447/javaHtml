@@ -118,6 +118,15 @@
 .adm-ai-save{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
 .adm-ai-row :disabled,.adm-ai-bulk :disabled{opacity:.55;cursor:not-allowed}
 .adm-ai-staff{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+/* K9 (2026-11-28): AI calls per day, last 30 days (inline SVG, stacked by feature; colours = dataviz slots 1-4, light / dark steps) */
+.adm-aic{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.adm-aic h3{margin:0 0 2px;font-size:14px}.adm-aic>p{margin:0 0 8px;font-size:12.5px;color:var(--muted)}
+.adm-aic svg{display:block;width:100%;height:auto;max-height:200px}
+.adm-aic .ax{stroke:var(--line);stroke-width:1}.adm-aic text{fill:var(--muted);font:11px Inter,system-ui,sans-serif}
+.adm-aic .seg{stroke:var(--surface);stroke-width:2}.adm-aic .day:hover .seg{opacity:.8}.adm-aic .hit{fill:transparent}
+.adm-aic-lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:12.5px;color:var(--text)}
+.adm-aic-lg span{display:inline-flex;align-items:center;gap:6px}.adm-aic-lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.adm-aic details{margin-top:8px;font-size:12.5px}.adm-aic table{border-collapse:collapse;margin-top:6px}.adm-aic td,.adm-aic th{padding:2px 10px 2px 0;text-align:right;font-variant-numeric:tabular-nums}.adm-aic th:first-child,.adm-aic td:first-child{text-align:left}
 /* AI access search + filters (2026-11-18): display only, like the People filter */
 .adm .adm-ai-row[hidden]{display:none}
 .adm-ai-find{margin-bottom:8px}
@@ -181,7 +190,7 @@
 <main class="au-wrap" id="app"></main>
 <script src="assets/js/auth-config.js?v=e1142d0a"></script>
 <script src="assets/js/supabase-2.45.4.min.js?v=cde32431"></script><script>window.supabase||document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></scr'+'ipt>')</script>
-<script src="assets/js/auth.js?v=75010dcb"></script><script src="assets/js/plan-outline.js?v=0b70bb7f"></script>
+<script src="assets/js/auth.js?v=75010dcb"></script><script src="assets/js/plan-outline.js?v=32ebbf3a"></script>
 <script>
 /* admin v1: course requests, approved photos (invites), people, roles. Owner and admins only; the database checks every action again. */
 (function(){
@@ -218,11 +227,13 @@
     var ai=await AUTH.sb.from("profiles").select("id,ai_plan,ai_features,ai_limits");
     if(!ai.error)(ai.data||[]).forEach(function(x){var u=p.data.find(function(y){return y.id===x.id;});if(u){u.ai_plan=x.ai_plan;u.ai_features=x.ai_features||{};u.ai_limits=x.ai_limits||{};}});
     var au=ai.error?{error:ai.error}:await AUTH.sb.rpc("ai_usage_overview");
+    /* K9: the AI calls of the last 30 days (admins read ai_usage; feature null = Resume Builder rows, left out like the overview) */
+    var auD=ai.error?{error:ai.error}:await AUTH.sb.from("ai_usage").select("feature,created_at").not("feature","is",null).gte("created_at",new Date(Date.now()-30*864e5).toISOString()).order("created_at",{ascending:true}).limit(20000);
     /* onboarding (2026-11-19, kb/lock/access-lock.md → §17): course pick, rejection reason, consent; optional, they exist after that block of setup.sql */
     var ob=await AUTH.sb.from("profiles").select("id,wanted_courses,wanted_track,reject_reason,consent_at,consent_version");
     if(!ob.error)(ob.data||[]).forEach(function(x){var u=p.data.find(function(y){return y.id===x.id;});if(u){u.wanted_courses=Array.isArray(x.wanted_courses)?x.wanted_courses:[];u.wanted_track=x.wanted_track||"";u.reject_reason=x.reject_reason||"";u.consent_at=x.consent_at;u.consent_version=x.consent_version;}});
     var eta=ob.error?"":await AUTH.approvalEta();
-    D={people:p.data,access:a.data,invites:i.data,urls:urls,errors:pe.error?null:pe.data,resets:ra.error?null:ra.data,progress:po.error?null:po.data,logins:la.error?null:la.data,tags:qt.error?null:qt.data,faceMode:fm.error||!fm.data?null:fm.data.value,ai:!ai.error,aiUse:au.error?null:(au.data||[]),p17:!ob.error,eta:eta};render();
+    D={people:p.data,access:a.data,invites:i.data,urls:urls,errors:pe.error?null:pe.data,resets:ra.error?null:ra.data,progress:po.error?null:po.data,logins:la.error?null:la.data,tags:qt.error?null:qt.data,faceMode:fm.error||!fm.data?null:fm.data.value,ai:!ai.error,aiUse:au.error?null:(au.data||[]),aiDays:auD.error?null:aiDaily(auD.data||[],Date.now(),30),p17:!ob.error,eta:eta};render();
   }
   /* ---- AI access (2026-11-18, kb/lock/access-lock.md → §14): plan, features, daily limits and usage per learner. Every write goes
      through the set_ai_access RPC (admins only, checked in the database). D.ai false = the SQL block has not run: controls disabled. ---- */
@@ -267,7 +278,7 @@
           '<div class="adm-ai-save"><button class="au-btn sm" data-aisave="1"'+id+dis+'>Save limits</button><span>Blank = the default shown in grey. 0 = none that day.</span></div></details></div>';}).join("");
     var staffUse=D.aiUse?D.aiUse.filter(function(x){return person(x.user_id).role!=="learner";}).reduce(function(a,x){return a+(+x.d7||0);},0):0;
     return sec("adm-ai","AI access",ok?nOn+" of "+L.length+" on":"not set up",'Off for everyone until you turn it on. Pick a plan (<b>Free</b> now; <b>Enterprise</b> is stored for the paid setup later), then the features this learner may use. A feature works only when the plan is not Off <b>and</b> its chip is ✓; each has a daily limit (rolling 24 h). The server checks this on every AI call.',
-      hint+find+bulk+'<div class="au-rows" id="aiRows">'+(L.length?rows:'<div class="au-empty info">No learners yet.</div>')+'</div>'+
+      hint+(D.aiDays?aiChart(D.aiDays):"")+find+bulk+'<div class="au-rows" id="aiRows">'+(L.length?rows:'<div class="au-empty info">No learners yet.</div>')+'</div>'+
       '<div class="au-empty info" id="aiNone" hidden>No learner matches the search and filters.</div>'+
       '<p class="adm-ai-staff">Owner and admins always have every AI feature, with no daily limit'+(staffUse?' ('+staffUse+' AI calls by owner/admins in the last 7 days)':'')+'.</p>');}
   function person(id){return D.people.find(function(x){return x.id===id;})||{email:"?"};}
@@ -528,9 +539,38 @@
   /* P7 (2026-11-19, kb/lock/access-lock.md §19): content health. healthRank(inp) is PURE (tested in scripts/unit-checks/admin-health.test.mjs).
      inp = {now:ms, lessons:[{c,k,t,f}] (from PLAN_OUTLINE), votes:[{course,lesson,section,title,clear,confusing}],
        learners:[{idle:days, ql:{"c|k":[correct,answered]}, last:{c,k}|null, time:{"c|k":seconds}, misses:{"q:<k>:<i>":text|null}, loop:["c|k"]}],
-       errors:[{page,msg,created_at}], tutor:[{course,lesson,n}], fixed:{"c:k":iso}}.
+       errors:[{page,msg,created_at}], tutor:[{course,lesson,n}], fixed:{"c:k":iso}}; a learner may carry tl:{"c|k":ms} (last time on that lesson).
+     K23 (2026-11-28): for a lesson marked fixed, a learner's quiz / miss / drop-off / short-read / Interview Day evidence counts only when that
+     learner was on the lesson AFTER the fix (tl, or last.t for drop-off); without a time the old data is left out, so Mark fixed is not undone by it.
      Each part is capped and needs a minimum sample (votes 3, quiz answers 10, drop-off learners 2, misses 3, short reads 3, loop 2, tutor 2);
      weights 30/25/20/10/5/5/5. A page with an error row in the last 14 days is "broken" and pinned first. Rows with nothing to show are left out. */
+  /* K9 (2026-11-28): PURE (tested in scripts/unit-checks/admin-health.test.mjs). rows [{feature, created_at}] → one bucket per local day,
+     oldest first, the last one today: {days:[{d:"YYYY-MM-DD", by:{feature:n}, n}], max, tot:{feature:n}}; unknown features and rows outside the window are skipped. */
+  function aiDaily(rows,now,n){var out=[],idx={},F=["tutor","codereview","interviewer","planner"],tot={};F.forEach(function(f){tot[f]=0;});
+    var ymd=function(t){var d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+    for(var i=n-1;i>=0;i--){var dt=new Date(now);dt.setHours(12,0,0,0);dt.setDate(dt.getDate()-i);var k=ymd(dt.getTime());idx[k]=out.length;out.push({d:k,by:{},n:0});}
+    (rows||[]).forEach(function(r){if(!r||F.indexOf(r.feature)<0)return;var t=new Date(r.created_at).getTime();if(!(t>0))return;var j=idx[ymd(t)];if(j==null)return;
+      var b=out[j];b.by[r.feature]=(b.by[r.feature]||0)+1;b.n++;tot[r.feature]++;});
+    return {days:out,max:out.reduce(function(m,b){return Math.max(m,b.n);},0),tot:tot};}
+  /* the chart: stacked bars, one per day, features in a fixed order (AIF), a 2px surface gap between segments, native tooltips, a legend and a table */
+  function aiChart(A){var F=[["tutor","AI Tutor"],["codereview","Code review"],["interviewer","AI interviewer"],["planner","JD gap planner"]];
+    var dark=false;try{var c=getComputedStyle(document.body).backgroundColor.match(/\d+/g);dark=c&&(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])<110;}catch(e){}
+    var COL=dark?["#338ced","#e76624","#00a888","#d28e05"]:["#257de0","#f47230","#00b894","#f2a600"];
+    var all=F.reduce(function(a,f){return a+(A.tot[f[0]]||0);},0);
+    if(!all)return '<div class="adm-aic"><h3>AI calls per day</h3><p>No AI calls in the last 30 days.</p></div>';
+    var W=600,H=170,L=34,B=22,T=8,pw=W-L-4,ph=H-B-T,n=A.days.length,bw=pw/n,top=Math.max(1,A.max),step=Math.max(1,Math.ceil(top/4)),ymax=step*Math.ceil(top/step);
+    var y=function(v){return T+ph-ph*v/ymax;},s='';
+    for(var g=0;g<=ymax;g+=step)s+='<line class="ax" x1="'+L+'" x2="'+(W-4)+'" y1="'+y(g).toFixed(1)+'" y2="'+y(g).toFixed(1)+'"'+(g?' stroke-dasharray="2 3"':'')+'/><text x="'+(L-6)+'" y="'+(y(g)+4).toFixed(1)+'" text-anchor="end">'+g+'</text>';
+    A.days.forEach(function(b,i){var x=L+i*bw+1,w=Math.max(2,bw-2),acc=0,seg='';
+      F.forEach(function(f,k){var v=b.by[f[0]]||0;if(!v)return;var y0=y(acc),y1=y(acc+v);acc+=v;seg+='<rect class="seg" x="'+x.toFixed(1)+'" y="'+y1.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(1,y0-y1).toFixed(1)+'" fill="'+COL[k]+'"/>';});
+      var tip=b.d+": "+b.n+" call"+(b.n===1?"":"s")+(b.n?" ("+F.filter(function(f){return b.by[f[0]];}).map(function(f){return f[1]+" "+b.by[f[0]];}).join(", ")+")":"");
+      s+='<g class="day"><title>'+esc(tip)+'</title><rect class="hit" x="'+(L+i*bw).toFixed(1)+'" y="'+T+'" width="'+bw.toFixed(1)+'" height="'+ph+'"/>'+seg+'</g>';
+      if(i===0||i===n-1||i===Math.floor(n/2))s+='<text x="'+(x+w/2).toFixed(1)+'" y="'+(H-6)+'" text-anchor="'+(i===0?"start":i===n-1?"end":"middle")+'">'+esc(b.d.slice(5))+'</text>';});
+    return '<div class="adm-aic" role="figure" aria-label="AI calls per day, last 30 days"><h3>AI calls per day</h3><p>Last 30 days · '+all+' call'+(all===1?'':'s')+' by learners and staff (Resume Builder calls not included). Hover a day for its numbers.</p>'+
+      '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+s+'</svg>'+
+      '<div class="adm-aic-lg">'+F.map(function(f,k){return '<span><i style="background:'+COL[k]+'"></i>'+esc(f[1])+' · '+(A.tot[f[0]]||0)+'</span>';}).join("")+'</div>'+
+      '<details><summary>Table</summary><table><thead><tr><th>Day</th>'+F.map(function(f){return '<th>'+esc(f[1])+'</th>';}).join("")+'<th>All</th></tr></thead><tbody>'+
+      A.days.filter(function(b){return b.n;}).reverse().map(function(b){return '<tr><td>'+b.d+'</td>'+F.map(function(f){return '<td>'+(b.by[f[0]]||0)+'</td>';}).join("")+'<td>'+b.n+'</td></tr>';}).join("")+'</tbody></table></details></div>';}
   function healthRank(inp){
     var now=inp.now||Date.now(),L={},byFile={},ids=[];
     (inp.lessons||[]).forEach(function(l){var id=l.c+":"+l.k;L[id]=l;ids.push(id);if(l.f)byFile[l.f]=id;});
@@ -538,16 +578,17 @@
     var cl=function(x,m){return Math.max(0,Math.min(m,x));};
     var votes={};(inp.votes||[]).forEach(function(v){if(!v)return;var id=v.course+":"+v.lesson,r=row(id);if(!r)return;var c=+v.confusing||0,k=+v.clear||0;
       var o=votes[id]=votes[id]||{c:0,n:0};o.c+=c;o.n+=c+k;if(c>0)r.sections.push({s:String(v.section||""),t:String(v.title||v.section||""),c:c,n:c+k});});
-    var q={},cq={},drop={},miss={},shortR={},loop={},tut={};
-    (inp.learners||[]).forEach(function(x){if(!x)return;var ml={};
+    var q={},cq={},drop={},miss={},shortR={},loop={},tut={},FX={};for(var fk in (inp.fixed||{})){var fm=new Date(inp.fixed[fk]).getTime();if(fm>0)FX[fk]=fm;}
+    (inp.learners||[]).forEach(function(x){if(!x)return;var ml={},tl=x.tl||{},fresh=function(id,t){var F=FX[id];return !F||(+(t!=null?t:tl[id.replace(":","|")])||0)>F;};
       for(var key in (x.ql||{})){var a=x.ql[key];if(!Array.isArray(a))continue;var id=key.replace("|",":"),p=key.split("|")[0];
-        var o=q[id]=q[id]||{c:0,a:0,u:0};o.c+=+a[0]||0;o.a+=+a[1]||0;if((+a[1]||0)>0)o.u++;var oc=cq[p]=cq[p]||{c:0,a:0};oc.c+=+a[0]||0;oc.a+=+a[1]||0;}
-      if(x.last&&x.idle>=7){var d=x.last.c+":"+x.last.k;drop[d]=(drop[d]||0)+1;}
-      for(var tk in (x.time||{})){if((+x.time[tk]||0)>=10&&(+x.time[tk]||0)<120){var s=tk.replace("|",":");shortR[s]=(shortR[s]||0)+1;}}
+        var oc=cq[p]=cq[p]||{c:0,a:0};oc.c+=+a[0]||0;oc.a+=+a[1]||0;if(!fresh(id))continue;
+        var o=q[id]=q[id]||{c:0,a:0,u:0};o.c+=+a[0]||0;o.a+=+a[1]||0;if((+a[1]||0)>0)o.u++;}
+      if(x.last&&x.idle>=7){var d=x.last.c+":"+x.last.k;if(fresh(d,x.last.t!=null?x.last.t:undefined))drop[d]=(drop[d]||0)+1;}
+      for(var tk in (x.time||{})){if((+x.time[tk]||0)>=10&&(+x.time[tk]||0)<120){var s=tk.replace("|",":");if(fresh(s))shortR[s]=(shortR[s]||0)+1;}}
       for(var mi in (x.misses||{})){var m=/^q:([^:]+):(\d+)$/.exec(mi);if(!m)continue;var lid=null;
         for(var i=0;i<ids.length;i++){if(L[ids[i]].k===m[1]){lid=ids[i];break;}}
-        if(!lid)continue;var mo=miss[lid]=miss[lid]||{n:0,u:0,by:{}};mo.n++;if(!ml[lid]){ml[lid]=1;mo.u++;}mo.by[+m[2]+1]=(mo.by[+m[2]+1]||0)+1;}
-      (x.loop||[]).forEach(function(k){var s=k.replace("|",":");loop[s]=(loop[s]||0)+1;});});
+        if(!lid||!fresh(lid))continue;var mo=miss[lid]=miss[lid]||{n:0,u:0,by:{}};mo.n++;if(!ml[lid]){ml[lid]=1;mo.u++;}mo.by[+m[2]+1]=(mo.by[+m[2]+1]||0)+1;}
+      (x.loop||[]).forEach(function(k){var s=k.replace("|",":");if(fresh(s))loop[s]=(loop[s]||0)+1;});});
     (inp.tutor||[]).forEach(function(t){var id=t.course+":"+t.lesson;tut[id]=(tut[id]||0)+(+t.n||0);});
     var err={};(inp.errors||[]).forEach(function(e){if(!e)return;var ts=new Date(e.created_at).getTime();if(!(now-ts<=14*864e5))return;
       var pg=String(e.page||"").split(/[#?]/)[0],id=null;for(var f in byFile){if(pg.length>=f.length&&pg.slice(-f.length)===f){id=byFile[f];break;}}
@@ -571,12 +612,12 @@
   var HX=null;
   function healthLessons(){var o=[];(window.PLAN_OUTLINE||[]).forEach(function(c){(c[3]||[]).forEach(function(l){o.push({c:c[0],k:l[0],t:l[1],f:l[2]});});});return o;}
   function healthInput(){var LS=learnerList(),HXo=HX||{};
-    var learners=LS.filter(function(x){return x.r;}).map(function(x){var r=x.r,ql={},last=null,time={},loop=[];
+    var learners=LS.filter(function(x){return x.r;}).map(function(x){var r=x.r,ql={},last=null,time={},loop=[],tl={};
       Object.keys(x.sum||{}).forEach(function(c){var s=x.sum[c];if(!s||typeof s!=="object")return;var m=s.ql;if(m&&typeof m==="object")for(var k in m)ql[c+"|"+k]=m[k];
         if(s.last&&s.last.k&&(!last||+s.last.t>+last.t))last={c:c,k:s.last.k,t:s.last.t};});
-      x.ents.forEach(function(e){if(e.c)time[e.c+"|"+e.k]=e.s;});
+      x.ents.forEach(function(e){if(e.c){time[e.c+"|"+e.k]=e.s;if(e.t)tl[e.c+"|"+e.k]=e.t;}});
       (Array.isArray(r.iday)?r.iday:[]).forEach(function(d){((d&&d.wk)||[]).forEach(function(w){if(w&&w.c&&w.k)loop.push(w.c+"|"+w.k);});});
-      return {idle:x.idle,ql:ql,last:last,time:time,misses:r.misses||{},loop:loop};});
+      return {idle:x.idle,ql:ql,last:last,time:time,misses:r.misses||{},loop:loop,tl:tl};});
     return {now:Date.now(),lessons:healthLessons(),votes:HXo.votes||[],learners:learners,errors:D.errors||[],tutor:HXo.tutor||[],fixed:HXo.fixed||{}};}
   function healthSlot(){return '<div class="adm-sub" id="adm-health" hidden></div>';}
   /* P8 board: healthBoardHtml(rows, info) is pure (tested); every learner string goes through esc(). Bar segments = the parts of the score (weights sum to 100). */
@@ -592,7 +633,7 @@
         (r.errors.length?'<div><b>Page errors</b>'+r.errors.map(function(m){return '<br>'+esc(String(m).slice(0,160));}).join("")+'</div>':'');
       var okf=/^courses\/[A-Za-z0-9._\/-]+\.html$/.test(r.file||"");
       return '<div class="au-row adm-hrow" data-id="'+id+'"><div class="au-who"><b>'+esc(r.title)+' <span class="au-chip">'+esc(CN[r.c]||r.c)+' · '+esc(String(r.k).toUpperCase())+'</span>'+(r.broken?' <span class="au-chip" data-s="no">broken</span>':'')+(r.low?' <span class="au-chip">low sample</span>':'')+'</b>'+
-        '<small>score '+r.score+(r.fixed?' · fixed on '+esc(String(r.fixed).slice(0,10))+'; quiz numbers include older answers':'')+'</small>'+
+        '<small>score '+r.score+(r.fixed?' · fixed on '+esc(String(r.fixed).slice(0,10))+'; older learner data left out':'')+'</small>'+
         '<span class="adm-hb" aria-hidden="true">'+seg+'</span><span class="adm-hc">'+chips+'</span>'+(det?'<details class="adm-crs"><summary>Evidence</summary><div class="adm-hd">'+det+'</div></details>':'')+'<span class="adm-hs" role="status"></span></div>'+
         '<div class="adm-acts">'+(okf?'<a class="au-btn sm" href="'+esc(r.file)+'" target="_blank" rel="noopener">Open lesson</a>':'')+'<button class="au-btn sm" type="button" data-hfix="'+id+'">Mark fixed</button></div></div>';}).join("")+'</div>';}
   function healthDraw(){var el=document.getElementById("adm-health");if(!el)return;var rows;
